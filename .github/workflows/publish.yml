@@ -1,0 +1,42 @@
+name: Publish to GitHub Packages
+on:
+  push:
+    branches:
+      - main
+      - master
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: latest
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+      - name: Run Tests
+        run: bun test
+      - name: Build Library
+        run: bun run build
+      - name: Set up Node.js for publishing
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@mue'
+      - name: Publish if version is new
+        run: |
+          CURRENT_VERSION=$(node -p "require('./package.json').version")
+          if npm view @mue/mid@$CURRENT_VERSION version &>/dev/null; then
+            echo "Version $CURRENT_VERSION is already published to GitHub Packages. Skipping."
+          else
+            echo "Publishing version $CURRENT_VERSION to GitHub Packages..."
+            npm publish
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
